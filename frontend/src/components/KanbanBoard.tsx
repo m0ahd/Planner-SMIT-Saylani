@@ -26,6 +26,12 @@ import { BoardHeader } from "./BoardHeader";
 import { KanbanColumn } from "./KanbanColumn";
 import { KanbanCardView } from "./KanbanCard";
 import { AddCardModal } from "./AddCardModal";
+import { createClient } from "@/lib/supabase/client";
+
+interface KanbanBoardProps {
+  userId?: string;
+  userEmail?: string;
+}
 
 const kanbanCollisionDetection: CollisionDetection = (args) => {
   const pointerCollisions = pointerWithin(args);
@@ -41,7 +47,7 @@ const kanbanCollisionDetection: CollisionDetection = (args) => {
   return closestCorners(args);
 };
 
-export function KanbanBoard() {
+export function KanbanBoard({ userId, userEmail }: KanbanBoardProps) {
   const [board, dispatch] = useReducer(
     boardReducer,
     undefined,
@@ -50,6 +56,38 @@ export function KanbanBoard() {
   const [isDark, setIsDark] = useState(false);
   const [activeCard, setActiveCard] = useState<Card | null>(null);
   const [addModalColumnId, setAddModalColumnId] = useState<string | null>(null);
+  const [boardLoaded, setBoardLoaded] = useState(!userId);
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    async function loadBoard() {
+      const supabase = createClient();
+      const { data } = await supabase.from("user_boards").select("board").eq("user_id", userId).maybeSingle();
+      if (cancelled) return;
+      if (data?.board) {
+        dispatch({ type: "HYDRATE", board: data.board as typeof board });
+      } else {
+        const initial = createInitialBoardState();
+        const { error } = await supabase.from("user_boards").insert({ user_id: userId, board: initial });
+        if (error?.code === "23505") {
+          const { data: existing } = await supabase.from("user_boards").select("board").eq("user_id", userId).single();
+          if (existing?.board) dispatch({ type: "HYDRATE", board: existing.board as typeof board });
+        }
+      }
+      if (!cancelled) setBoardLoaded(true);
+    }
+    void loadBoard();
+    return () => { cancelled = true; };
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || !boardLoaded) return;
+    const timeout = window.setTimeout(() => {
+      void createClient().from("user_boards").update({ board, updated_at: new Date().toISOString() }).eq("user_id", userId);
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [board, boardLoaded, userId]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
@@ -129,13 +167,15 @@ export function KanbanBoard() {
       data-theme={isDark ? "night" : "day"}
       className="flex min-h-screen flex-col bg-gradient-to-br from-slate-50 via-slate-100/70 to-indigo-50/40 text-slate-900 transition-colors dark:from-slate-950 dark:via-slate-950 dark:to-indigo-950/30 dark:text-slate-50"
     >
+      {userId && !boardLoaded ? <div className="flex flex-1 items-center justify-center text-sm text-slate-500">Loading your board…</div> : null}
       <BoardHeader
         totalCards={totalCards}
         isDark={isDark}
         onToggleTheme={() => setIsDark((prev) => !prev)}
+        userEmail={userEmail}
       />
 
-      <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+      <main className={`mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6 lg:px-8 ${userId && !boardLoaded ? "hidden" : ""}`}>
         <DndContext
           id="cadence-dnd-context"
           sensors={sensors}

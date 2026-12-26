@@ -19,6 +19,7 @@ export interface BoardState {
 }
 
 export type BoardAction =
+  | { type: "HYDRATE"; board: BoardState }
   | { type: "RENAME_COLUMN"; columnId: string; title: string }
   | {
       type: "ADD_CARD";
@@ -175,6 +176,8 @@ function generateCardId(): string {
 
 export function boardReducer(state: BoardState, action: BoardAction): BoardState {
   switch (action.type) {
+    case "HYDRATE":
+      return action.board;
     case "RENAME_COLUMN": {
       const nextTitle = action.title.trim();
       if (!nextTitle) return state;

@@ -1,17 +1,20 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
 interface BoardHeaderProps {
   totalCards: number;
   isDark: boolean;
   onToggleTheme: () => void;
+  userEmail?: string;
 }
 
 export function BoardHeader({
   totalCards,
   isDark,
   onToggleTheme,
+  userEmail,
 }: BoardHeaderProps) {
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200/90 bg-white/90 backdrop-blur-md transition-colors dark:border-slate-800 dark:bg-slate-950/90">
@@ -50,6 +53,8 @@ export function BoardHeader({
           </div>
         </div>
 
+        <div className="flex items-center gap-3">
+        {userEmail ? <><span className="hidden text-xs text-slate-500 sm:inline">{userEmail}</span><button type="button" onClick={async () => { await createClient().auth.signOut(); window.location.reload(); }} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Sign out</button></> : null}
         <button
           type="button"
           onClick={onToggleTheme}
@@ -68,6 +73,7 @@ export function BoardHeader({
             </>
           )}
         </button>
+        </div>
       </div>
     </header>
   );
